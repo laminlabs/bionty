@@ -91,7 +91,7 @@ try:
             Args:
                 source: The source of the ontology terms to include. If None, all terms are included.
                 include_rel: The relationship ID to include when gathering parent relationships.
-                    If provided, it extends the superclasses with the specified relationship.
+                    If provided, it adds direct targets of this relationship to the parents.
                 include_id_prefixes: A dictionary mapping sources to lists of ID prefixes.
                     Only terms with IDs starting with these prefixes will be included for the specified source.
 
@@ -167,7 +167,6 @@ try:
                 if len(synonyms) == 0:
                     synonyms = None  # type:ignore
 
-                # get 1st degree parents and additional relatonships (include_rel such as 'part_of')
                 superclasses = [
                     superclass.id
                     for superclass in term.superclasses(
@@ -176,15 +175,9 @@ try:
                 ]
 
                 if include_rel is not None:
-                    if include_rel in [i.id for i in term.relationships]:
-                        superclasses.extend(
-                            [
-                                superclass.id
-                                for superclass in term.objects(
-                                    self.get_relationship(include_rel)
-                                )
-                            ]
-                        )
+                    for relation, targets in term.relationships.items():
+                        if relation.id == include_rel:
+                            superclasses.extend(parent.id for parent in targets)
 
                 if prefix_list is not None:
                     superclasses = [

@@ -18,6 +18,23 @@ The central {class}`~bionty.base.PublicOntology` class models 3 of the 4 above-m
 2. Every table is versioned & has a tracked reference source (typically, a public ontology).
 3. Most tables have a children column that allows mapping hierarchies.
 
+## Refreshing imported Tissue parents
+
+After a corrected Tissue table is published, create a fresh public ontology accessor to synchronize its on-disk cache. If your Source uses a separately stored DataFrame artifact, update that reference first. For a database that imported the **full** Uberon `2023-04-19` release, verify that the reference lists lung as a parent of lobe of lung, then import the same source again to add the missing links.
+
+```python
+import bionty as bt
+
+source = bt.Source.get(
+    entity="bionty.Tissue", organism="all", name="uberon", version="2023-04-19"
+)
+reference = bt.Tissue.public(source=source).to_dataframe()
+assert "UBERON:0002048" in reference.loc["UBERON:0000101", "parents"]
+bt.Tissue.import_source(source)
+```
+
+`import_source` imports the entire release. If you curate a subset, refresh the parent links for those terms separately.
+
 ## Public ontology guides
 
 The guides cover the following entity types:
