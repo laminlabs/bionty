@@ -86,3 +86,50 @@ Disease:
     name: Human Disease Ontology
     website: https://disease-ontology.org/
 ```
+
+## Regenerate published Uberon Tissue tables
+
+The 2026-12-07 audit compared all twelve supported Uberon Tissue tables with the direct `part_of` links exposed by Pronto 2.7.4 in each release's OWL. Seven published tables were missing links. The other five, including `2024-03-22`, contained every audited link. Referenced OWL restrictions skipped by Pronto are tracked in [#401](https://github.com/laminlabs/bionty/issues/401).
+
+| Release    | Missing links |
+| ---------- | ------------: |
+| 2022-08-19 |        11,606 |
+| 2023-02-14 |        11,644 |
+| 2023-04-19 |         9,231 |
+| 2023-09-05 |         9,265 |
+| 2024-01-18 |         8,963 |
+| 2024-02-20 |         9,163 |
+| 2024-05-13 |         9,167 |
+
+For each affected release, use the updated converter to rebuild the DataFrame from the matching OWL. The Tissue accessor loads the published parquet into its cache and `to_pronto()` opens the release's ontology. Write the candidate to a separate directory with the published table's name and Arrow schema.
+
+```python
+from pathlib import Path
+
+import bionty.base as bt_base
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+version = "2023-04-19"
+tissue = bt_base.Tissue(source="uberon", version=version)
+ontology = tissue.to_pronto()
+assert ontology.metadata.data_version == f"releases/{version}"
+df = ontology.to_df(
+    source=tissue.source,
+    include_rel=tissue.include_rel,
+    include_id_prefixes=tissue.include_id_prefixes,
+)
+
+filename = f"df_all__uberon__{version}__Tissue.parquet"
+schema = pq.read_schema(bt_base.settings.dynamicdir / filename)
+table = pa.Table.from_pandas(df, schema=schema, preserve_index=True)
+candidate = Path("candidates") / filename
+candidate.parent.mkdir(exist_ok=True)
+pq.write_table(
+    table.replace_schema_metadata(schema.metadata), candidate, use_compliant_nested_type=False
+)
+```
+
+Compare the two tables by ontology ID. Every existing parent must be present in the candidate and the added child-parent pairs must match the missing direct links. Check the names, definitions, and synonym sets as well. Pronto may reorder synonyms.
+
+After review, use `register_source_in_bionty_assets(candidate, source, update=True)` from `bionty.core._source` in the `laminlabs/bionty-assets` instance. Select the `bionty.Tissue` Source with organism `all`, name `uberon`, and the matching version. A fresh Tissue accessor synchronizes its local parquet with the replacement at the same key. See [Refreshing imported Tissue parents](docs/public-ontologies.md#refreshing-imported-tissue-parents) for databases that already imported the release.
