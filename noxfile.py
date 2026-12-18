@@ -84,4 +84,5 @@ def build(session: nox.Session, group: str):
         )
         run(session, "lamin init --storage ./docsbuild --modules bionty")
         build_docs(session, strict=True)
+        run(session, "lamin disconnect --here")
         upload_docs_artifact()
