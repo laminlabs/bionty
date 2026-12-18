@@ -74,38 +74,20 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
-      - name: Install laminci
-        run: pip install "laminci@git+https://x-access-token:${{ secrets.LAMIN_BUILD_DOCS }}@github.com/laminlabs/laminci"
+      - run: pip install uv
+      - run: uv pip install --system "laminci@git+https://github.com/laminlabs/laminci"
+        if: matrix.group != 'bionty-docs'
+      - run: uv pip install --system "laminci[save-docs]@git+https://github.com/laminlabs/laminci" git+https://github.com/laminlabs/lndocs
+        if: matrix.group == 'bionty-docs'
 
       - name: Run lint
         if: matrix.group == 'bionty-core'
         run: nox -s lint
 
-      - uses: aws-actions/configure-aws-credentials@v4
-        if: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: eu-central-1
-
-      - uses: aws-actions/configure-aws-credentials@v4
-        if: ${{ matrix.group == 'bionty-docs' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-
-      - name: checkout lndocs
-        uses: actions/checkout@v4
-        if: matrix.group == 'bionty-docs'
-        with:
-          repository: laminlabs/lndocs
-          ssh-key: ${{ secrets.READ_LNDOCS }}
-          path: lndocs
-          ref: main
-
       - name: Run build
         run: nox -s "build(group='${{ matrix.group }}')"
+        env:
+          LAMIN_API_KEY: ${{ secrets.LAMIN_API_KEY_LAMINDB_DEV_BOT }}
 
       - uses: actions/upload-artifact@v4
         with:
